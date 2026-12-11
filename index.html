@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1120">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon.svg">
+
+    <title>TourLedger - Offline Tour Manager</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- TOP HEADER -->
+        <header class="topbar">
+            <div class="brand" onclick="goHome()" style="cursor: pointer;">
+                <div class="brand-icon">TL</div>
+                <div>
+                    <h1>Tour<span>Ledger</span></h1>
+                    <p class="tagline">Offline Group Tour Manager</p>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <span class="offline-pill">● Offline Ready</span>
+                <button type="button" class="secondary-btn small-btn" id="backupBtn" title="Backup Data">💾 Backup</button>
+                <button type="button" class="secondary-btn small-btn" id="restoreBtn" title="Restore Data">📂 Restore</button>
+                <input type="file" id="restoreFileInput" accept=".json" hidden>
+            </div>
+        </header>
+
+        <!-- VIEW 1: ALL TOURS LIST -->
+        <main id="toursListView" class="main-view">
+            <div class="page-heading">
+                <div>
+                    <h2>My Managed Tours</h2>
+                    <p>Create and manage group tour funds, member deposits, and equal split expenses offline.</p>
+                </div>
+                <button type="button" class="primary-btn small-btn" id="openCreateTourBtn">
+                    + Create New Tour
+                </button>
+            </div>
+
+            <div id="myToursGrid" class="tours-grid"></div>
+        </main>
+
+        <!-- VIEW 2: SINGLE TOUR PORTAL -->
+        <main id="tourDetailView" class="main-view" hidden>
+            <div class="tour-topbar-nav">
+                <button type="button" class="secondary-btn small-btn" id="backToToursBtn">
+                    ← All Tours
+                </button>
+                <div class="export-group">
+                    <button type="button" class="secondary-btn small-btn" id="copyTourWhatsAppBtn">
+                        📋 Copy Summary
+                    </button>
+                    <button type="button" class="secondary-btn small-btn" id="exportTourCsvBtn">
+                        ⬇ Excel / CSV
+                    </button>
+                    <button type="button" class="danger-btn small-btn" id="deleteTourBtn">
+                        🗑 Delete Tour
+                    </button>
+                </div>
+            </div>
+
+            <div class="page-heading" style="margin-top: 18px;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <h2 id="detailTourTitle">Tour Name</h2>
+                        <span class="role-badge is-manager">★ Tour Manager</span>
+                    </div>
+                    <p id="detailTourMeta">0 Team Members</p>
+                </div>
+
+                <div class="heading-actions">
+                    <button type="button" class="secondary-btn small-btn" id="openAddMemberBtn">
+                        + Add Member
+                    </button>
+                    <button type="button" class="primary-btn small-btn" id="openManagerEntryBtn">
+                        + Add Deposit / Expense
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4 SUMMARY CARDS -->
+            <div class="summary-grid">
+                <div class="summary-card">
+                    <div class="card-top">
+                        <span>Total Collected (মোট জমা)</span>
+                        <span class="card-badge green">IN</span>
+                    </div>
+                    <h2 id="tourTotalDeposit">৳ 0.00</h2>
+                    <p>Deposits + Member pocket spends</p>
+                </div>
+
+                <div class="summary-card">
+                    <div class="card-top">
+                        <span>Total Tour Expense</span>
+                        <span class="card-badge red">OUT</span>
+                    </div>
+                    <h2 id="tourTotalExpense">৳ 0.00</h2>
+                    <p id="tourPerPersonShare">Per person share: ৳ 0.00</p>
+                </div>
+
+                <div class="summary-card">
+                    <div class="card-top">
+                        <span>Manager's Stock (হাতে জমা)</span>
+                        <span class="card-badge blue">CASH</span>
+                    </div>
+                    <h2 id="tourManagerStock">৳ 0.00</h2>
+                    <p>Cash remaining with Manager</p>
+                </div>
+
+                <div class="summary-card">
+                    <div class="card-top">
+                        <span>Team Size</span>
+                        <span class="card-badge purple">TEAM</span>
+                    </div>
+                    <h2 id="tourMemberCountCard">0</h2>
+                    <p>Equal split among all members</p>
+                </div>
+            </div>
+
+            <!-- MEMBER-WISE BREAKDOWN -->
+            <div class="content-card">
+                <div class="section-heading" style="margin-bottom: 14px;">
+                    <div>
+                        <h3>Team Member Summary (হিসাবের সারসংক্ষেপ)</h3>
+                        <p>Deposits, pocket expenses, and final settlement (+ পাবে / - দেবে).</p>
+                    </div>
+                </div>
+                <div id="tourMembersSummaryList"></div>
+            </div>
+
+            <!-- TOUR LOG -->
+            <div class="content-card">
+                <div class="section-heading" style="margin-bottom: 14px;">
+                    <div>
+                        <h3>Tour Cost & Deposit Log</h3>
+                        <p>Complete history of deposits and expenses (Edit or Delete anytime).</p>
+                    </div>
+                </div>
+                <div id="tourHistoryList"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL 1: CREATE TOUR -->
+    <div id="createTourModal" class="modal-overlay" hidden>
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>Create a Tour Cost Sheet</h3>
+                <button type="button" class="close-modal-btn" onclick="closeModal('createTourModal')">✕</button>
+            </div>
+            <p class="modal-sub">Enter tour name and add all team members (including yourself if you share costs).</p>
+
+            <form id="createTourForm">
+                <div class="input-group">
+                    <label>Tour Name / Destination</label>
+                    <input type="text" id="tourNameInput" placeholder="e.g. Sajek Valley Tour 2026" required>
+                </div>
+
+                <div class="input-group">
+                    <label>Team Members (Comma separated or one by one)</label>
+                    <input type="text" id="tourMembersInput" placeholder="e.g. Rahim, Karim, Sakib, Nadim" required>
+                    <small class="hint-text">Tip: Separate member names with commas (,)</small>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="secondary-btn small-btn" onclick="closeModal('createTourModal')">Cancel</button>
+                    <button type="submit" class="primary-btn small-btn">Create Tour</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: ADD ENTRY (DEPOSIT / EXPENSE / MEMBER POCKET EXPENSE) -->
+    <div id="managerEntryModal" class="modal-overlay" hidden>
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>Add Tour Record</h3>
+                <button type="button" class="close-modal-btn" onclick="closeModal('managerEntryModal')">✕</button>
+            </div>
+            <p class="modal-sub">Record a member deposit, a fund expense, or an expense paid directly by a member.</p>
+
+            <form id="managerEntryForm">
+                <div class="input-group">
+                    <label>Record Type</label>
+                    <div class="type-selector three-cols">
+                        <label class="type-option deposit-opt">
+                            <input type="radio" name="tourEntryType" value="deposit" checked onchange="toggleMemberSelect()">
+                            <span><strong>Deposit (জমা)</strong><br><small>ম্যানেজারের কাছে জমা</small></span>
+                        </label>
+                        <label class="type-option expense-opt">
+                            <input type="radio" name="tourEntryType" value="expense" onchange="toggleMemberSelect()">
+                            <span><strong>Fund Expense</strong><br><small>ম্যানেজার ফান্ড থেকে খরচ</small></span>
+                        </label>
+                        <label class="type-option extra-opt">
+                            <input type="radio" name="tourEntryType" value="member_extra" onchange="toggleMemberSelect()">
+                            <span><strong>Pocket Expense</strong><br><small>মেম্বার নিজে খরচ করেছে</small></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="input-group" id="entryMemberGroup">
+                    <label id="entryMemberLabel">Who Deposited the Money?</label>
+                    <select id="entryMemberSelect"></select>
+                </div>
+
+                <div class="input-group">
+                    <label>Amount (৳)</label>
+                    <input type="number" id="tourEntryAmount" placeholder="e.g. 1500" min="1" step="any" required>
+                </div>
+
+                <div class="input-group">
+                    <label>Description / Note</label>
+                    <input type="text" id="tourEntryNote" placeholder="e.g. ১ম কিস্তি জমা / হোটেল ভাড়া" required>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="secondary-btn small-btn" onclick="closeModal('managerEntryModal')">Cancel</button>
+                    <button type="submit" class="primary-btn small-btn">Save Record</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: EDIT ENTRY -->
+    <div id="editTourEntryModal" class="modal-overlay" hidden>
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>Edit Tour Record</h3>
+                <button type="button" class="close-modal-btn" onclick="closeModal('editTourEntryModal')">✕</button>
+            </div>
+            <p class="modal-sub">Modify amount or description.</p>
+
+            <form id="editTourEntryForm">
+                <input type="hidden" id="editEntryIdInput">
+
+                <div class="input-group" id="editMemberGroup">
+                    <label>Member</label>
+                    <select id="editEntryMemberSelect"></select>
+                </div>
+
+                <div class="input-group">
+                    <label>Amount (৳)</label>
+                    <input type="number" id="editEntryAmountInput" min="1" step="any" required>
+                </div>
+
+                <div class="input-group">
+                    <label>Description / Note</label>
+                    <input type="text" id="editEntryDescInput" required>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="secondary-btn small-btn" onclick="closeModal('editTourEntryModal')">Cancel</button>
+                    <button type="submit" class="primary-btn small-btn">Update Record</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 4: ADD NEW MEMBER TO EXISTING TOUR -->
+    <div id="addMemberModal" class="modal-overlay" hidden>
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>Add Team Member</h3>
+                <button type="button" class="close-modal-btn" onclick="closeModal('addMemberModal')">✕</button>
+            </div>
+            <p class="modal-sub">Add a new member to this tour. Per-person share will recalculate automatically.</p>
+
+            <form id="addMemberForm">
+                <div class="input-group">
+                    <label>Member Name</label>
+                    <input type="text" id="newMemberNameInput" placeholder="e.g. Tanvir" required>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="secondary-btn small-btn" onclick="closeModal('addMemberModal')">Cancel</button>
+                    <button type="submit" class="primary-btn small-btn">Add Member</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
